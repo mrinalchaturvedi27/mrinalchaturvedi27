@@ -3,9 +3,11 @@
 .l{animation:l 12s ease-out infinite both}
 .g{animation:g 12s ease-out infinite both;transform-box:fill-box;transform-origin:center}
 .d{animation:d 12s ease-out infinite both;transform-box:fill-box;transform-origin:top}
-.n,.s{opacity:0}
+.n,.s,.c{opacity:0}
+.c{animation:c 3s linear both}
 .s{animation:s 8s linear infinite both}
 .f1,.f2{animation:f .24s steps(1) infinite}.f2{animation-delay:-.12s}
+@keyframes c{0%,to{opacity:0}12%,88%{opacity:1}}
 @keyframes p{from{opacity:0}to{opacity:1}}
 @keyframes l{0%,96%,to{opacity:0}4%,92%{opacity:1}}
 @keyframes g{0%,96%,to{opacity:0;transform:scale(.2)}4%,92%{opacity:1;transform:scale(1)}}

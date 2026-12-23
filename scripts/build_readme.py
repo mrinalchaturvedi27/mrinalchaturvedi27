@@ -18,7 +18,7 @@ from pathlib import Path
 
 LOGIN = "mrinalchaturvedi27"
 NAME = "Mrinal Chaturvedi"
-ROLE = "ML systems, compilers & GPU computing"
+ROLE = "Model optimization, inference & Kubernetes"
 PLACE = "IIT Kanpur"
 LINKS = {"github": "GitHub", "website": "Website", "x": "X"}
 
@@ -108,9 +108,11 @@ CSS = f"""
 .l{{animation:l {LOOP}s ease-out infinite both}}
 .g{{animation:g {LOOP}s ease-out infinite both;transform-box:fill-box;transform-origin:center}}
 .d{{animation:d {LOOP}s ease-out infinite both;transform-box:fill-box;transform-origin:top}}
-.n,.s{{opacity:0}}
+.n,.s,.c{{opacity:0}}
+.c{{animation:c 3s linear both}}
 .s{{animation:s 8s linear infinite both}}
 .f1,.f2{{animation:f .24s steps(1) infinite}}.f2{{animation-delay:-.12s}}
+@keyframes c{{0%,to{{opacity:0}}12%,88%{{opacity:1}}}}
 @keyframes p{{from{{opacity:0}}to{{opacity:1}}}}
 @keyframes l{{0%,96%,to{{opacity:0}}4%,92%{{opacity:1}}}}
 @keyframes g{{0%,96%,to{{opacity:0;transform:scale(.2)}}4%,92%{{opacity:1;transform:scale(1)}}}}
@@ -151,12 +153,18 @@ def save(name, w, h, label, body, css=""):
 
 def header():
     grid = json.loads((Path(__file__).parent / "avatar_grid.json").read_text())
-    # Portrait: rings of squares revealed from the centre outwards.
+    # Portrait: commit squares build up from the centre, then dissolve into the illustration.
+    photo = base64.b64encode((Path(__file__).parent / "portrait.jpg").read_bytes()).decode()
     rings = {}
     for y, row in enumerate(grid):
         for x, v in enumerate(row):
-            rings.setdefault(int(math.hypot(x - 13.5, y - 13.5)), []).append(sq(34 + x * 12.6, 34 + y * 12.6, 11, G[int(v)]))
-    b = [group("p", .1 + r * .07, *cells) for r, cells in sorted(rings.items())]
+            rings.setdefault(int(math.hypot(x - 13.5, y - 13.5)), []).append(
+                f'<rect x="{34 + x * 12.6:g}" y="{34 + y * 12.6:g}" width="12.8" height="12.8" fill="{BG}"/>'
+                + sq(34 + x * 12.6, 34 + y * 12.6, 11, G[int(v)]))
+    b = [f'<clipPath id="face"><rect x="34" y="34" width="352" height="352" rx="12"/></clipPath><g clip-path="url(#face)">',
+         f'<image x="34" y="34" width="352" height="352" href="data:image/jpeg;base64,{photo}"{anim("p", 1.9)}/>']
+    b += [group("c", .1 + r * .07, *cells) for r, cells in sorted(rings.items())]
+    b.append("</g>")
     b.append(group("p", 0, text(430, 62, f"~/{LOGIN} $ whoami", 18, DIM)))
     # Name: noise spreads left to right, resolves letter by letter, then a glint sweeps over it.
     rng = random.Random(NAME)  # seeded, so daily rebuilds do not change the file
