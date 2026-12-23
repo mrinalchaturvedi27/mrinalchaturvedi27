@@ -3,6 +3,7 @@
 
 Usage: GITHUB_TOKEN=... python3 scripts/build_readme.py
 """
+import base64
 import datetime as dt
 import hashlib
 import json
@@ -46,7 +47,7 @@ FONT = {
 
 QUERY = """query($login:String!,$merged:String!,$reviewed:String!,$after:String){
   merged:search(type:ISSUE,first:100,after:$after,query:$merged){issueCount pageInfo{hasNextPage endCursor} nodes{...on PullRequest{
-    title mergedAt repository{name nameWithOwner stargazerCount owner{login}}}}}
+    title mergedAt repository{name nameWithOwner stargazerCount owner{login avatarUrl(size:112)}}}}}
   reviewed:search(type:ISSUE,first:1,query:$reviewed){issueCount}
   user(login:$login){
   bio company
@@ -209,6 +210,16 @@ def about(user, langs, total):
     save("about", 1280, 376, "About: " + "; ".join(m for m, _ in rows), "".join(b))
 
 
+def logo(url, x, y, s):
+    """Project avatar, embedded because GitHub blocks external images inside SVGs."""
+    with urllib.request.urlopen(url, timeout=30) as r:
+        kind, raw = r.headers.get_content_type(), r.read()
+    return (f'<clipPath id="logo"><rect x="{x}" y="{y}" width="{s}" height="{s}" rx="10"/></clipPath>'
+            f'<image x="{x}" y="{y}" width="{s}" height="{s}" clip-path="url(#logo)" '
+            f'href="data:{kind};base64,{base64.b64encode(raw).decode()}"/>'
+            f'<rect x="{x}" y="{y}" width="{s}" height="{s}" rx="10" fill="none" stroke="{EDGE}" stroke-width="2"/>')
+
+
 def upstream(prs, total):
     """Cards for merged pull requests in other people's projects; returns (slug, owner) pairs."""
     owners = {}
@@ -230,8 +241,8 @@ def upstream(prs, total):
         # Drop prefixes such as "feat(cli): " or "TST/DOC: ".
         latest = re.sub(r"^[A-Za-z/]+(\([^)]*\))?!?:\s*", "", latest) or latest
         note = "Latest: " + latest[0].upper() + latest[1:]
-        b = [text(30, 50, title, 26, bold=True), text(600, 50, f"★ {stars}", 18, DIM, anchor="end"),
-             text(30, 82, textwrap.shorten(note, 54, placeholder="..."), 17, DIM)]
+        b = [logo(repo["owner"]["avatarUrl"], 30, 26, 60), text(106, 50, title, 26, bold=True), text(600, 50, f"★ {stars}", 18, DIM, anchor="end"),
+             text(106, 80, textwrap.shorten(note, 48, placeholder="..."), 17, DIM)]
         b += [sq(30 + i * 17, 107, 14, G[4 if i % 3 else 3], anim("g", t + i * .05)) for i in range(min(len(ps), 26))]
         b.append(text(600, 121, f"{len(ps)} merged", 18, G[4], True, "end"))
         slug = "upstream-" + owner.lower()
