@@ -5,7 +5,6 @@ Usage: GITHUB_TOKEN=... python3 scripts/build_readme.py
 """
 import base64
 import datetime as dt
-import hashlib
 import json
 import math
 import os
@@ -50,17 +49,24 @@ QUERY = """query($login:String!,$merged:String!,$reviewed:String!,$after:String)
     title mergedAt repository{name nameWithOwner stargazerCount owner{login avatarUrl(size:112)}}}}}
   reviewed:search(type:ISSUE,first:1,query:$reviewed){issueCount}
   user(login:$login){
-  bio company
+  avatarUrl(size:264)
   pinnedItems(first:6,types:REPOSITORY){nodes{...on Repository{
     name description stargazerCount primaryLanguage{name color}}}}
   repositories(first:100,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC){totalCount nodes{name pushedAt
-    languages(first:20){edges{size node{name}}}}}
+    }}
   contributionsCollection{
     totalCommitContributions totalPullRequestContributions totalIssueContributions
     contributionCalendar{totalContributions weeks{contributionDays{
       date weekday contributionCount contributionLevel}}}}}}"""
 MERGED = f"author:{LOGIN} is:pr is:merged is:public -user:{LOGIN} sort:updated-desc"
 REVIEWED = f"reviewed-by:{LOGIN} is:pr is:public -author:{LOGIN}"
+# Skill map: area -> projects. Upstream repos show their live merged PR count, anything else is my own project.
+AREAS = {
+    "Kubernetes": ["krkn-ai", "agentcube"],
+    "GPU computing": ["webgpu-blas", "wgpu-py"],
+    "Compilers & runtimes": ["gkcc", "WasmEdge"],
+    "ML & models": ["dipy", "mlpack", "fluxions", "Sign-Language-Benchmark"],
+}
 # "Currently building" card: repo -> one-liner. Order and dates come from the latest push.
 BUILDING = {
     "chartQA": "Cited answers over clinical documents",
@@ -68,7 +74,6 @@ BUILDING = {
     "gkcc": "Graph-based compiler for tensor ops",
     "invoice-decision-agent": "Approve, hold or reject invoice PDFs",
 }
-SKIP_LANGS = {"Jupyter Notebook"}  # notebook size is mostly saved output, not code
 LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
 
 
@@ -108,10 +113,12 @@ CSS = f"""
 .l{{animation:l {LOOP}s ease-out infinite both}}
 .g{{animation:g {LOOP}s ease-out infinite both;transform-box:fill-box;transform-origin:center}}
 .d{{animation:d {LOOP}s ease-out infinite both;transform-box:fill-box;transform-origin:top}}
+.w{{stroke-dasharray:1;animation:w .9s ease-out both}}
 .n,.s,.c{{opacity:0}}
 .c{{animation:c 3s linear both}}
 .s{{animation:s 8s linear infinite both}}
 .f1,.f2{{animation:f .24s steps(1) infinite}}.f2{{animation-delay:-.12s}}
+@keyframes w{{from{{stroke-dashoffset:1}}}}
 @keyframes c{{0%,to{{opacity:0}}12%,88%{{opacity:1}}}}
 @keyframes p{{from{{opacity:0}}to{{opacity:1}}}}
 @keyframes l{{0%,96%,to{{opacity:0}}4%,92%{{opacity:1}}}}
@@ -199,32 +206,27 @@ def header():
     save("header", 1280, 420, f"{NAME}: {ROLE}. {PLACE}", "".join(b), css)
 
 
-def about(user, langs, total):
-    rows = [(user["bio"] or ROLE, "now"),
-            ("Writing " + ", ".join(n for n, _ in langs[:3]), str(dt.date.today().year)),
-            ("Building at " + user["company"] if user["company"] else ROLE, "base"),
-            (f"{total:,} contributions in the last year", "last 12 months")]
-    b = [heading("About", "git log --graph"),
-         f'<rect x="26" y="76" width="1228" height="276" rx="10" fill="none" stroke="{EDGE}" stroke-width="2"/>',
-         group("l", .2, text(50, 116, "$ git log --graph --oneline --decorate", 18, DIM)),
-         f'<rect x="62.5" y="164" width="3" height="162" fill="{G[3]}"{anim("d", .6)}/>']
-    for i, (msg, when) in enumerate(rows):
-        y = 172 + i * 52
-        b.append(f"<g{anim('l', .5 + i * .45)}>" + sq(55, y - 15, 18, G[4 if i == 0 else 3]))
-        head = f'<tspan fill="{G[4]}" font-weight="700">(HEAD -&gt; main) </tspan>' if i == 0 else ""
-        b.append(f'<text x="94" y="{y}" font-size="20" fill="{FG}"><tspan fill="{G[3]}">{hashlib.sha1(msg.encode()).hexdigest()[:7]} </tspan>'
-                 f"{head}{escape(msg)}</text>")
-        b.append(text(1230, y, when, 18, DIM, anchor="end") + "</g>")
-    save("about", 1280, 376, "About: " + "; ".join(m for m, _ in rows), "".join(b))
+def merged_counts(prs):
+    counts = {}
+    for pr in prs:
+        counts[pr["repository"]["name"]] = counts.get(pr["repository"]["name"], 0) + 1
+    return counts
+
+
+def pr_label(n):
+    return f"{n} merged PR" + ("" if n == 1 else "s")
+
+
+def embed(url):
+    """Download an image as a data URI, because GitHub blocks external images inside SVGs."""
+    with urllib.request.urlopen(url, timeout=30) as r:
+        return f"data:{r.headers.get_content_type()};base64,{base64.b64encode(r.read()).decode()}"
 
 
 def logo(url, x, y, s):
-    """Project avatar, embedded because GitHub blocks external images inside SVGs."""
-    with urllib.request.urlopen(url, timeout=30) as r:
-        kind, raw = r.headers.get_content_type(), r.read()
     return (f'<clipPath id="logo"><rect x="{x}" y="{y}" width="{s}" height="{s}" rx="10"/></clipPath>'
             f'<image x="{x}" y="{y}" width="{s}" height="{s}" clip-path="url(#logo)" '
-            f'href="data:{kind};base64,{base64.b64encode(raw).decode()}"/>'
+            f'href="{embed(url)}"/>'
             f'<rect x="{x}" y="{y}" width="{s}" height="{s}" rx="10" fill="none" stroke="{EDGE}" stroke-width="2"/>')
 
 
@@ -259,19 +261,40 @@ def upstream(prs, total):
     return out
 
 
-def recent(prs):
-    prs = sorted(prs, key=lambda p: p["mergedAt"], reverse=True)[:5]
-    b = [heading("Recently merged", "git log --merges")]
-    b.append(f'<rect x="62.5" y="92" width="3" height="{(len(prs) - 1) * 48}" fill="{G[3]}"{anim("d", .3)}/>')
-    for i, pr in enumerate(prs):
-        y = 100 + i * 48
-        day = dt.date.fromisoformat(pr["mergedAt"][:10])
-        repo = pr["repository"]["name"]
-        title = textwrap.shorten(pr["title"], 72 - len(repo), placeholder="...")
-        b.append(group("l", .3 + i * .4, sq(55, y - 15, 18, G[4 if i == 0 else 3]),
-                       f'<text x="94" y="{y}" font-size="20" fill="{FG}"><tspan fill="{G[4]}" font-weight="700">{escape(repo)}</tspan>'
-                       f'<tspan dx="14">{escape(title)}</tspan></text>', text(1230, y, f"{day:%b} {day.day}, {day.year}", 18, DIM, anchor="end")))
-    save("recent", 1280, 80 + len(prs) * 48, "Recently merged: " + "; ".join(p["title"] for p in prs), "".join(b))
+def skill_map(prs, avatar):
+    counts = merged_counts(prs)
+    cx, cy, r = 640, 340, 66
+    wire = lambda x1, y1, x2, y2, color, width, t: (
+        f'<path pathLength="1" d="M{x1:g} {y1:g}C{(x1 + x2) / 2:g} {y1:g} {(x1 + x2) / 2:g} {y2:g} {x2:g} {y2:g}" '
+        f'fill="none" stroke="{color}" stroke-width="{width}"{anim("w", t)}/>')
+    wires, nodes = [], []
+    for a, (area, names) in enumerate(AREAS.items()):
+        side = 1 if a % 2 else -1
+        hx, hy, t = cx + side * 170, (200, 478)[a // 2], .5 + a * .2
+        wires.append(wire(cx, cy, hx, hy, G[3], 3, t))
+        half = len(area) * 5.3 + 16
+        nodes.append(group("p", t + .5, f'<rect x="{hx - half:g}" y="{hy - 20}" width="{half * 2:g}" height="40" rx="10" '
+                           f'fill="{G[1]}" stroke="{G[3]}" stroke-width="2"/>', text(hx, hy + 6, area, 17, bold=True, anchor="middle")))
+        for i, name in enumerate(names):
+            n = counts.get(name, 0)
+            x, y, u = cx + side * 325, hy + (i - (len(names) - 1) / 2) * (64 if len(names) > 2 else 92), t + .8 + i * .15
+            wires.append(wire(hx + side * half, hy, x, y, G[3] if n else G[2], 2, u))
+            # One bright square per merged PR; own projects are a darker 2x2 tile.
+            shown = min(n, 25) or 4
+            cols = math.ceil(math.sqrt(shown))
+            rows = math.ceil(shown / cols)
+            w, h = cols * 11 + 9, rows * 11 + 9
+            cells = "".join(sq(x - w / 2 + 5.5 + k % cols * 11, y - h / 2 + 5.5 + k // cols * 11, 9, G[4 if n else 2]) for k in range(shown))
+            lx, end = x + (40 if side > 0 else -48), "start" if side > 0 else "end"
+            nodes.append(group("p", u + .6, f'<rect x="{x - w / 2:g}" y="{y - h / 2:g}" width="{w}" height="{h}" rx="6" fill="{BG}" '
+                               f'stroke="{G[3] if n else G[2]}" stroke-width="2"/>', cells, text(lx, y - 1, name, 17, bold=True, anchor=end),
+                               text(lx, y + 19, pr_label(n) if n else "my project", 14, G[4] if n else DIM, anchor=end)))
+    face = (f'<clipPath id="me"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath><circle cx="{cx}" cy="{cy}" r="{r}" fill="{BG}"/>'
+            f'<image x="{cx - r}" y="{cy - r}" width="{2 * r}" height="{2 * r}" clip-path="url(#me)" href="{embed(avatar)}"/>'
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{G[4]}" stroke-width="3"/>')
+    legend = [sq(944, 36, 14, G[4]), text(966, 49, "merged upstream", 15, DIM), sq(1130, 36, 14, G[2]), text(1152, 49, "my project", 15, DIM)]
+    save("map", 1280, 630, "Skill map. " + "; ".join(f"{a}: {', '.join(n)}" for a, n in AREAS.items()),
+         "".join([heading("Skill map", "how my work connects"), *legend, *wires, *nodes, group("p", .1, face)]))
 
 
 def stats(c, merged, reviewed, repos):
@@ -409,14 +432,13 @@ def readme(repos, ups):
     (ROOT / "README.md").write_text(f"""<!-- Generated by scripts/build_readme.py; edit that file, not this one. -->
 <p align="center">
   {img("header", f"{NAME}, {ROLE}", "100%")}
-  {img("about", "About me", "100%")}
+  {img("map", "Skill map: how my work connects", "100%")}
   <a href="{search("")}">{img("upstream", "Pull requests merged upstream", "100%")}</a>
 </p>
 <p align="center">
 {merged}
 </p>
 <p align="center">
-  {img("recent", "Recently merged pull requests", "100%")}
   {img("stats", "GitHub stats", "49%")}
   {img("building", "Currently building", "49%")}
   {img("contributions", "Contribution calendar and streaks", "100%")}
@@ -435,18 +457,12 @@ def main():
     data = fetch()
     user, merged = data["user"], data["merged"]
     prs = [p for p in merged["nodes"] if p]
-    sizes = {}
-    for repo in user["repositories"]["nodes"]:
-        for e in repo["languages"]["edges"]:
-            sizes[e["node"]["name"]] = sizes.get(e["node"]["name"], 0) + e["size"]
-    langs = sorted(((n, v) for n, v in sizes.items() if n not in SKIP_LANGS), key=lambda kv: -kv[1])
     c = user["contributionsCollection"]
     repos = [r for r in user["pinnedItems"]["nodes"] if r]
     OUT.mkdir(exist_ok=True)
     for old in [*OUT.glob("project-*.svg"), *OUT.glob("upstream-*.svg")]:
         old.unlink()
     header()
-    about(user, langs, c["contributionCalendar"]["totalContributions"])
     owned = user["repositories"]
     stats(c, merged["issueCount"], data["reviewed"]["issueCount"], owned["totalCount"])
     building(owned["nodes"])
@@ -454,7 +470,7 @@ def main():
     projects(repos)
     links()
     ups = upstream(prs, merged["issueCount"])
-    recent(prs)
+    skill_map(prs, user["avatarUrl"])
     readme(repos, ups)
 
 

@@ -3,10 +3,12 @@
 .l{animation:l 12s ease-out infinite both}
 .g{animation:g 12s ease-out infinite both;transform-box:fill-box;transform-origin:center}
 .d{animation:d 12s ease-out infinite both;transform-box:fill-box;transform-origin:top}
+.w{stroke-dasharray:1;animation:w .9s ease-out both}
 .n,.s,.c{opacity:0}
 .c{animation:c 3s linear both}
 .s{animation:s 8s linear infinite both}
 .f1,.f2{animation:f .24s steps(1) infinite}.f2{animation-delay:-.12s}
+@keyframes w{from{stroke-dashoffset:1}}
 @keyframes c{0%,to{opacity:0}12%,88%{opacity:1}}
 @keyframes p{from{opacity:0}to{opacity:1}}
 @keyframes l{0%,96%,to{opacity:0}4%,92%{opacity:1}}
