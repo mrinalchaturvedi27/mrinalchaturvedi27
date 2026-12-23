@@ -2,8 +2,20 @@
 <p align="center">
   <img src="./assets/header.svg" alt="Mrinal Chaturvedi, ML systems, compilers &amp; GPU computing" width="100%">
   <img src="./assets/about.svg" alt="About me" width="100%">
+  <a href="https://github.com/search?type=pullrequests&amp;q=author%3Amrinalchaturvedi27+is%3Apr+is%3Amerged+-user%3Amrinalchaturvedi27"><img src="./assets/upstream.svg" alt="Pull requests merged upstream" width="100%"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/search?type=pullrequests&amp;q=author%3Amrinalchaturvedi27+is%3Apr+is%3Amerged+org%3Akrkn-chaos"><img src="./assets/upstream-krkn-chaos.svg" alt="krkn-chaos merged pull requests" width="49%"></a>
+  <a href="https://github.com/search?type=pullrequests&amp;q=author%3Amrinalchaturvedi27+is%3Apr+is%3Amerged+org%3Adipy"><img src="./assets/upstream-dipy.svg" alt="dipy merged pull requests" width="49%"></a>
+  <a href="https://github.com/search?type=pullrequests&amp;q=author%3Amrinalchaturvedi27+is%3Apr+is%3Amerged+org%3AWasmEdge"><img src="./assets/upstream-wasmedge.svg" alt="WasmEdge merged pull requests" width="49%"></a>
+  <a href="https://github.com/search?type=pullrequests&amp;q=author%3Amrinalchaturvedi27+is%3Apr+is%3Amerged+org%3Amlpack"><img src="./assets/upstream-mlpack.svg" alt="mlpack merged pull requests" width="49%"></a>
+  <a href="https://github.com/search?type=pullrequests&amp;q=author%3Amrinalchaturvedi27+is%3Apr+is%3Amerged+org%3Apygfx"><img src="./assets/upstream-pygfx.svg" alt="wgpu-py merged pull requests" width="49%"></a>
+  <a href="https://github.com/search?type=pullrequests&amp;q=author%3Amrinalchaturvedi27+is%3Apr+is%3Amerged+org%3Avolcano-sh"><img src="./assets/upstream-volcano-sh.svg" alt="agentcube merged pull requests" width="49%"></a>
+</p>
+<p align="center">
+  <img src="./assets/recent.svg" alt="Recently merged pull requests" width="100%">
   <img src="./assets/stats.svg" alt="GitHub stats" width="49%">
-  <img src="./assets/languages.svg" alt="Languages" width="49%">
+  <img src="./assets/building.svg" alt="Currently building" width="49%">
   <img src="./assets/contributions.svg" alt="Contribution calendar and streaks" width="100%">
   <img src="./assets/projects.svg" alt="Projects" width="100%">
 </p>

@@ -9,6 +9,7 @@ import json
 import math
 import os
 import random
+import re
 import textwrap
 import urllib.request
 from html import escape
@@ -43,30 +44,57 @@ FONT = {
     " ": "00000 00000 00000 00000 00000 00000 00000",
 }
 
-QUERY = """query($login:String!){user(login:$login){
+QUERY = """query($login:String!,$merged:String!,$reviewed:String!,$after:String){
+  merged:search(type:ISSUE,first:100,after:$after,query:$merged){issueCount pageInfo{hasNextPage endCursor} nodes{...on PullRequest{
+    title mergedAt repository{name nameWithOwner stargazerCount owner{login}}}}}
+  reviewed:search(type:ISSUE,first:1,query:$reviewed){issueCount}
+  user(login:$login){
   bio company
   pinnedItems(first:6,types:REPOSITORY){nodes{...on Repository{
     name description stargazerCount primaryLanguage{name color}}}}
-  repositories(first:100,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC){totalCount nodes{stargazerCount
+  repositories(first:100,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC){totalCount nodes{name pushedAt
     languages(first:20){edges{size node{name}}}}}
   contributionsCollection{
     totalCommitContributions totalPullRequestContributions totalIssueContributions
     contributionCalendar{totalContributions weeks{contributionDays{
       date weekday contributionCount contributionLevel}}}}}}"""
+MERGED = f"author:{LOGIN} is:pr is:merged is:public -user:{LOGIN} sort:updated-desc"
+REVIEWED = f"reviewed-by:{LOGIN} is:pr is:public -author:{LOGIN}"
+# "Currently building" card: repo -> one-liner. Order and dates come from the latest push.
+BUILDING = {
+    "chartQA": "Cited answers over clinical documents",
+    "Ledgerline": "Real-estate documents to checked JSON",
+    "gkcc": "Graph-based compiler for tensor ops",
+    "invoice-decision-agent": "Approve, hold or reject invoice PDFs",
+}
+SKIP_LANGS = {"Jupyter Notebook"}  # notebook size is mostly saved output, not code
 LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
 
 
-def fetch():
+def query(after=None):
+    variables = {"login": LOGIN, "merged": MERGED, "reviewed": REVIEWED, "after": after}
     req = urllib.request.Request(
         "https://api.github.com/graphql",
-        json.dumps({"query": QUERY, "variables": {"login": LOGIN}}).encode(),
+        json.dumps({"query": QUERY, "variables": variables}).encode(),
         {"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"], "User-Agent": "profile-readme"},
     )
     with urllib.request.urlopen(req, timeout=30) as r:
         body = json.load(r)
     if body.get("errors"):
         raise SystemExit(f"GitHub API error: {body['errors']}")
-    return body["data"]["user"]
+    return body["data"]
+
+
+def fetch():
+    data = query()
+    merged = page = data["merged"]
+    while page["pageInfo"]["hasNextPage"]:
+        page = query(page["pageInfo"]["endCursor"])["merged"]
+        merged["nodes"] += page["nodes"]
+    if not merged["nodes"]:
+        # Keep yesterday's cards rather than publish an empty section after a search hiccup.
+        raise SystemExit("GitHub returned no merged pull requests; leaving the README unchanged")
+    return data
 
 
 def sq(x, y, s, fill, extra=""):
@@ -181,9 +209,55 @@ def about(user, langs, total):
     save("about", 1280, 376, "About: " + "; ".join(m for m, _ in rows), "".join(b))
 
 
-def stats(c, stars, repos):
+def upstream(prs, total):
+    """Cards for merged pull requests in other people's projects; returns (slug, owner) pairs."""
+    owners = {}
+    for pr in prs:
+        owners.setdefault(pr["repository"]["owner"]["login"], []).append(pr)
+    top = lambda ps: max((p["repository"] for p in ps), key=lambda r: r["stargazerCount"])
+    rank = lambda kv: -len(kv[1]) * math.log10(top(kv[1])["stargazerCount"] + 10)
+    owners = sorted(owners.items(), key=rank)[:6]
+    b = [heading("Merged upstream", "accepted by open-source maintainers", y=58),
+         text(1238, 60, f"{total} merged PRs", 26, G[4], True, "end")]
+    save("upstream", 1280, 100, f"{total} pull requests merged into other open-source projects", "".join(b))
+    out = []
+    for n, (owner, ps) in enumerate(owners):
+        repo, t = top(ps), .6 + n * .25
+        title = owner if len({p["repository"]["name"] for p in ps}) > 1 else repo["name"]
+        k = repo["stargazerCount"]
+        stars = f"{k / 1000:.1f}k" if k >= 1000 else str(k)
+        latest = max(ps, key=lambda p: p["mergedAt"])["title"].strip()
+        # Drop prefixes such as "feat(cli): " or "TST/DOC: ".
+        latest = re.sub(r"^[A-Za-z/]+(\([^)]*\))?!?:\s*", "", latest) or latest
+        note = "Latest: " + latest[0].upper() + latest[1:]
+        b = [text(30, 50, title, 26, bold=True), text(600, 50, f"★ {stars}", 18, DIM, anchor="end"),
+             text(30, 82, textwrap.shorten(note, 54, placeholder="..."), 17, DIM)]
+        b += [sq(30 + i * 17, 107, 14, G[4 if i % 3 else 3], anim("g", t + i * .05)) for i in range(min(len(ps), 26))]
+        b.append(text(600, 121, f"{len(ps)} merged", 18, G[4], True, "end"))
+        slug = "upstream-" + owner.lower()
+        save(slug, 630, 144, f"{title}: {len(ps)} merged pull requests. {note}", "".join(b))
+        out.append((slug, owner, title))
+    return out
+
+
+def recent(prs):
+    prs = sorted(prs, key=lambda p: p["mergedAt"], reverse=True)[:5]
+    b = [heading("Recently merged", "git log --merges")]
+    b.append(f'<rect x="62.5" y="92" width="3" height="{(len(prs) - 1) * 48}" fill="{G[3]}"{anim("d", .3)}/>')
+    for i, pr in enumerate(prs):
+        y = 100 + i * 48
+        day = dt.date.fromisoformat(pr["mergedAt"][:10])
+        repo = pr["repository"]["name"]
+        title = textwrap.shorten(pr["title"], 72 - len(repo), placeholder="...")
+        b.append(group("l", .3 + i * .4, sq(55, y - 15, 18, G[4 if i == 0 else 3]),
+                       f'<text x="94" y="{y}" font-size="20" fill="{FG}"><tspan fill="{G[4]}" font-weight="700">{escape(repo)}</tspan>'
+                       f'<tspan dx="14">{escape(title)}</tspan></text>', text(1230, y, f"{day:%b} {day.day}, {day.year}", 18, DIM, anchor="end")))
+    save("recent", 1280, 80 + len(prs) * 48, "Recently merged: " + "; ".join(p["title"] for p in prs), "".join(b))
+
+
+def stats(c, merged, reviewed, repos):
     items = [("Commits", c["totalCommitContributions"]), ("PRs", c["totalPullRequestContributions"]),
-             ("Issues", c["totalIssueContributions"]), ("Stars", stars), ("Repos", repos)]
+             ("Merged*", merged), ("Reviews*", reviewed), ("Repos", repos)]
     peak = max(max(n for _, n in items), 1)
     b = [heading("Stats", "activity: last 12 months", 30)]
     for i, (label, n) in enumerate(items):
@@ -194,29 +268,21 @@ def stats(c, stars, repos):
         b.append(group("l", .5 + i * .25 + h * .09, text(x + 32, 306 - h * 22, f"{n:,}", 20, bold=True, anchor="middle")))
         b.append(text(x + 32, 350, label, 18, DIM, anchor="middle"))
     b += [sq(26 + i * 10, 320, 7, G[0]) for i in range(58)]
+    b.append(text(30, 380, "* all-time", 14, DIM))
     b.append(text(600, 380, "log scale", 14, DIM, anchor="end"))
     save("stats", 630, 400, "GitHub stats: " + ", ".join(f"{n} {l}" for l, n in items), "".join(b))
 
 
-def languages(langs):
-    top = langs[:5]
-    whole = sum(n for _, n in top) or 1
-    # Largest remainder, so the squares always add up to 100.
-    exact = [n * 100 / whole for _, n in top]
-    pct = [int(e) for e in exact]
-    for i in sorted(range(len(top)), key=lambda i: pct[i] - exact[i])[:100 - sum(pct)]:
-        pct[i] += 1
-    colors = [G[4], G[3], G[2], G[1], DIM]
-    cells = [colors[i] for i, p in enumerate(pct) for _ in range(p)]
-    b = [heading("Languages", "by code size", 30)]
-    b += [sq(34 + i % 10 * 25, 84 + i // 10 * 25, 21, c, anim("g", .8 + i // 10 * .16 + i % 10 * .03)) for i, c in enumerate(cells)]
-    for i, ((name, _), p) in enumerate(zip(top, pct)):
-        y = 110 + i * 41
-        name = {"Jupyter Notebook": "Jupyter"}.get(name, name)
-        b.append(group("l", 1 + i * .25, sq(316, y - 15, 18, colors[i]), text(346, y, name, 19),
-                       text(596, y, f"{p}%", 19, bold=True, anchor="end")))
-    b.append(text(34, 366, "1 square = 1%", 15, DIM))
-    save("languages", 630, 400, "Languages: " + ", ".join(f"{n} {p}%" for (n, _), p in zip(top, pct)), "".join(b))
+def building(repos):
+    now = sorted((r for r in repos if r["name"] in BUILDING), key=lambda r: r["pushedAt"], reverse=True)[:4]
+    b = [heading("Currently building", "by last push", 30)]
+    for i, r in enumerate(now):
+        y, t = 108 + i * 76, .8 + i * .35
+        day = dt.date.fromisoformat(r["pushedAt"][:10])
+        icon = [sq(32 + k % 2 * 15, y - 14 + k // 2 * 15, 13, G[[2, 3, 3, 4][k]], anim("g", t + k * .12)) for k in range(4)]
+        b += icon + [group("l", t + .1, text(78, y, r["name"], 21, bold=True), text(600, y, f"{day:%b} {day.day}", 17, DIM, anchor="end")),
+                     group("l", t + .3, text(78, y + 26, BUILDING[r["name"]], 17, DIM))]
+    save("building", 630, 400, "Currently building: " + "; ".join(f"{r['name']}, {BUILDING[r['name']]}" for r in now), "".join(b))
 
 
 def streaks(days):
@@ -312,18 +378,28 @@ def links():
         save(f"link-{slug}", 410, 118, title, "".join(b))
 
 
-def readme(repos):
+def readme(repos, ups):
     user = f"https://github.com/{LOGIN}"
     img = lambda n, alt, w: f'<img src="./assets/{n}.svg" alt="{escape(alt, quote=True)}" width="{w}">'
     urls = {"github": user, "website": f"https://{LOGIN}.github.io/MY-PORTFOLIO/", "x": "https://x.com/moon_chat7"}
+    search = lambda o: (f"https://github.com/search?type=pullrequests&amp;q=author%3A{LOGIN}+is%3Apr+is%3Amerged"
+                        + (f"+org%3A{o}" if o else f"+-user%3A{LOGIN}"))
+    merged = "\n".join(f'  <a href="{search(o)}">{img(s, t + " merged pull requests", "49%")}</a>' for s, o, t in ups)
     cards = "\n".join(f'  <a href="{user}/{r["name"]}">{img("project-" + r["name"].lower(), r["name"], "49%")}</a>' for r in repos)
     socials = "\n".join(f'  <a href="{urls[s]}">{img("link-" + s, t, "32%")}</a>' for s, t in LINKS.items())
     (ROOT / "README.md").write_text(f"""<!-- Generated by scripts/build_readme.py; edit that file, not this one. -->
 <p align="center">
   {img("header", f"{NAME}, {ROLE}", "100%")}
   {img("about", "About me", "100%")}
+  <a href="{search("")}">{img("upstream", "Pull requests merged upstream", "100%")}</a>
+</p>
+<p align="center">
+{merged}
+</p>
+<p align="center">
+  {img("recent", "Recently merged pull requests", "100%")}
   {img("stats", "GitHub stats", "49%")}
-  {img("languages", "Languages", "49%")}
+  {img("building", "Currently building", "49%")}
   {img("contributions", "Contribution calendar and streaks", "100%")}
   {img("projects", "Projects", "100%")}
 </p>
@@ -337,26 +413,30 @@ def readme(repos):
 
 
 def main():
-    user = fetch()
+    data = fetch()
+    user, merged = data["user"], data["merged"]
+    prs = [p for p in merged["nodes"] if p]
     sizes = {}
     for repo in user["repositories"]["nodes"]:
         for e in repo["languages"]["edges"]:
             sizes[e["node"]["name"]] = sizes.get(e["node"]["name"], 0) + e["size"]
-    langs = sorted(sizes.items(), key=lambda kv: -kv[1])
+    langs = sorted(((n, v) for n, v in sizes.items() if n not in SKIP_LANGS), key=lambda kv: -kv[1])
     c = user["contributionsCollection"]
     repos = [r for r in user["pinnedItems"]["nodes"] if r]
     OUT.mkdir(exist_ok=True)
-    for old in OUT.glob("project-*.svg"):
+    for old in [*OUT.glob("project-*.svg"), *OUT.glob("upstream-*.svg")]:
         old.unlink()
     header()
     about(user, langs, c["contributionCalendar"]["totalContributions"])
     owned = user["repositories"]
-    stats(c, sum(r["stargazerCount"] for r in owned["nodes"]), owned["totalCount"])
-    languages(langs)
+    stats(c, merged["issueCount"], data["reviewed"]["issueCount"], owned["totalCount"])
+    building(owned["nodes"])
     contributions(c["contributionCalendar"])
     projects(repos)
     links()
-    readme(repos)
+    ups = upstream(prs, merged["issueCount"])
+    recent(prs)
+    readme(repos, ups)
 
 
 if __name__ == "__main__":

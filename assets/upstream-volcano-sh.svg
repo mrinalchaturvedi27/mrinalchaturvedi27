@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 144" width="630" height="144" role="img" aria-label="agentcube: 1 merged pull requests. Latest: Remove unsupported workload-manager run flags" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace"><style>
+.p{animation:p .5s ease-out both}
+.l{animation:l 12s ease-out infinite both}
+.g{animation:g 12s ease-out infinite both;transform-box:fill-box;transform-origin:center}
+.d{animation:d 12s ease-out infinite both;transform-box:fill-box;transform-origin:top}
+.n,.s{opacity:0}
+.s{animation:s 8s linear infinite both}
+.f1,.f2{animation:f .24s steps(1) infinite}.f2{animation-delay:-.12s}
+@keyframes p{from{opacity:0}to{opacity:1}}
+@keyframes l{0%,96%,to{opacity:0}4%,92%{opacity:1}}
+@keyframes g{0%,96%,to{opacity:0;transform:scale(.2)}4%,92%{opacity:1;transform:scale(1)}}
+@keyframes d{0%{opacity:1;transform:scaleY(0)}13%,92%{opacity:1;transform:scaleY(1)}96%,to{opacity:0;transform:scaleY(1)}}
+@keyframes s{0%,5%,to{opacity:0}2%{opacity:1}}
+@keyframes f{0%{opacity:1}50%,to{opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style><rect x="1" y="1" width="628" height="142" rx="20" fill="#0a120c" stroke="#1b2f21" stroke-width="2"/><text x="30" y="50" font-size="26" fill="#f0fff4" text-anchor="start" font-weight="700">agentcube</text><text x="600" y="50" font-size="18" fill="#8ba793" text-anchor="end">★ 179</text><text x="30" y="82" font-size="17" fill="#8ba793" text-anchor="start">Latest: Remove unsupported workload-manager run flags</text><rect x="30" y="107" width="14" height="14" rx="2.5" fill="#26a641" class="g" style="animation-delay:1.85s"/><text x="600" y="121" font-size="18" fill="#39d353" text-anchor="end" font-weight="700">1 merged</text></svg>
