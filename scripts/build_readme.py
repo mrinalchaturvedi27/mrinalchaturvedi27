@@ -18,7 +18,10 @@ from pathlib import Path
 LOGIN = "mrinalchaturvedi27"
 NAME = "Mrinal Chaturvedi"
 ROLE = "Model optimization, inference & Kubernetes"
-PLACE = "IIT Kanpur"
+EXPLORING = [
+    "GPU scheduling on Kubernetes",
+    "Small language models for SaaS: lower cost, lower latency",
+]
 LINKS = {"github": "GitHub", "website": "Website", "x": "X"}
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -199,11 +202,11 @@ def header():
     b += [sq(1106 + i * 17, 166, 13, c) for i, c in enumerate(G)]
     b.append(text(1096, 178, "Less", 14, DIM, anchor="end"))
     b.append(text(430, 246, ROLE, 32, bold=True))
-    b.append(f'<path d="M441 297c-6-8-9-12-9-17a9 9 0 0 1 18 0c0 5-3 9-9 17z" fill="none" stroke="{G[3]}" stroke-width="2"/>'
-             f'<circle cx="441" cy="280" r="3" fill="{G[3]}"/>')
-    b.append(text(462, 290, PLACE, 22, DIM))
-    b.append(text(430, 332, f"@{LOGIN}", 20, G[3]) + "</g>")
-    save("header", 1280, 420, f"{NAME}: {ROLE}. {PLACE}", "".join(b), css)
+    b.append(text(430, 284, "Currently exploring", 18, DIM))
+    for i, topic in enumerate(EXPLORING):
+        b += [sq(431, 301 + i * 30, 12, G[4 - i % 2]), text(454, 314 + i * 30, topic, 20)]
+    b.append(text(430, 382, f"@{LOGIN}", 20, G[3]) + "</g>")
+    save("header", 1280, 420, f"{NAME}: {ROLE}. Currently exploring: {'; '.join(EXPLORING)}", "".join(b), css)
 
 
 def merged_counts(prs):
