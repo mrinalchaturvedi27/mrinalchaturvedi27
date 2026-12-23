@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import textwrap
 import urllib.request
 from html import escape
@@ -46,7 +47,7 @@ QUERY = """query($login:String!){user(login:$login){
   bio company
   pinnedItems(first:6,types:REPOSITORY){nodes{...on Repository{
     name description stargazerCount primaryLanguage{name color}}}}
-  repositories(first:100,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC){nodes{
+  repositories(first:100,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC){totalCount nodes{stargazerCount
     languages(first:20){edges{size node{name}}}}}
   contributionsCollection{
     totalCommitContributions totalPullRequestContributions totalIssueContributions
@@ -72,9 +73,31 @@ def sq(x, y, s, fill, extra=""):
     return f'<rect x="{x:g}" y="{y:g}" width="{s:g}" height="{s:g}" rx="{s * .18:.1f}" fill="{fill}"{extra}/>'
 
 
-def pop(i):
-    """Staggered fade-in, i in tenths of a second."""
-    return f' class="p" style="animation-delay:{i / 10:.1f}s"'
+LOOP = 12  # seconds between replays of the looping cards
+CSS = f"""
+.p{{animation:p .5s ease-out both}}
+.l{{animation:l {LOOP}s ease-out infinite both}}
+.g{{animation:g {LOOP}s ease-out infinite both;transform-box:fill-box;transform-origin:center}}
+.d{{animation:d {LOOP}s ease-out infinite both;transform-box:fill-box;transform-origin:top}}
+.n,.s{{opacity:0}}
+.s{{animation:s 8s linear infinite both}}
+.f1,.f2{{animation:f .24s steps(1) infinite}}.f2{{animation-delay:-.12s}}
+@keyframes p{{from{{opacity:0}}to{{opacity:1}}}}
+@keyframes l{{0%,96%,to{{opacity:0}}4%,92%{{opacity:1}}}}
+@keyframes g{{0%,96%,to{{opacity:0;transform:scale(.2)}}4%,92%{{opacity:1;transform:scale(1)}}}}
+@keyframes d{{0%{{opacity:1;transform:scaleY(0)}}13%,92%{{opacity:1;transform:scaleY(1)}}96%,to{{opacity:0;transform:scaleY(1)}}}}
+@keyframes s{{0%,5%,to{{opacity:0}}2%{{opacity:1}}}}
+@keyframes f{{0%{{opacity:1}}50%,to{{opacity:0}}}}
+"""
+STILL = "@media(prefers-reduced-motion:reduce){*{animation:none!important}}"
+
+
+def anim(cls, delay):
+    return f' class="{cls}" style="animation-delay:{delay:.2f}s"'
+
+
+def group(cls, delay, *body):
+    return f"<g{anim(cls, delay)}>{''.join(body)}</g>"
 
 
 def text(x, y, s, size=20, fill=FG, bold=False, anchor="start"):
@@ -88,28 +111,46 @@ def heading(title, sub, x=40, y=50):
                    f'<tspan dx="12" font-size="18" font-weight="400" fill="{DIM}">{escape(sub)}</tspan></text>')
 
 
-def save(name, w, h, label, body):
+def save(name, w, h, label, body, css=""):
     (OUT / f"{name}.svg").write_text(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
         f'aria-label="{escape(label, quote=True)}" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,\'DejaVu Sans Mono\',monospace">'
-        "<style>.p{animation:p .5s ease-out both}@keyframes p{from{opacity:0}to{opacity:1}}"
-        "@media(prefers-reduced-motion:reduce){.p{animation:none}}</style>"
+        f"<style>{CSS}{css}{STILL}</style>"
         f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="20" fill="{BG}" stroke="{EDGE}" stroke-width="2"/>'
         f"{body}</svg>\n")
 
 
 def header():
     grid = json.loads((Path(__file__).parent / "avatar_grid.json").read_text())
-    b = [sq(34 + x * 12.6, 34 + y * 12.6, 11, G[int(v)]) for y, row in enumerate(grid) for x, v in enumerate(row)]
-    b.append(text(430, 62, f"~/{LOGIN} $ whoami", 18, DIM))
+    # Portrait: rings of squares revealed from the centre outwards.
+    rings = {}
+    for y, row in enumerate(grid):
+        for x, v in enumerate(row):
+            rings.setdefault(int(math.hypot(x - 13.5, y - 13.5)), []).append(sq(34 + x * 12.6, 34 + y * 12.6, 11, G[int(v)]))
+    b = [group("p", .1 + r * .07, *cells) for r, cells in sorted(rings.items())]
+    b.append(group("p", 0, text(430, 62, f"~/{LOGIN} $ whoami", 18, DIM)))
+    # Name: noise spreads left to right, resolves letter by letter, then a glint sweeps over it.
+    rng = random.Random(NAME)  # seeded, so daily rebuilds do not change the file
     pitch = min(9.4, 810 / (len(NAME) * 6))
     ox, oy = 430, 88
-    for col in range(len(NAME) * 6 - 1):
-        ch, cx = NAME[col // 6], col % 6
-        for r, bits in enumerate(FONT[ch].split()):
-            on = cx < 5 and bits[cx] == "1"
-            fill = G[4 if (col * 7 + r * 5) % 4 else 3] if on else G[0]
-            b.append(sq(ox + col * pitch, oy + r * pitch, pitch - 1.3, fill, pop(col // 6) if on else ""))
+    css = ""
+    for i, ch in enumerate(NAME):
+        cells = [(ox + (i * 6 + c) * pitch, oy + r * pitch, bits[c:c + 1] == "1", c * 7 + r * 5)
+                 for r, bits in enumerate(FONT[ch].split()) for c in range(6)]
+        size = pitch - 1.3
+        shown, solved = .3 + i * .09, 1.6 + i * .17
+        a, z = shown / 6 * 100, solved / 6 * 100
+        css += (f"@keyframes n{i}{{0%,{a:.1f}%{{opacity:0}}{a + .1:.1f}%,{z:.1f}%{{opacity:1}}{z + .1:.1f}%,to{{opacity:0}}}}"
+                f".n{i}{{animation:n{i} 6s linear both}}")
+        noise = "".join(f'<g class="f{k}">' + "".join(sq(x, y, size, rng.choice(G[1:])) for x, y, *_ in cells if rng.random() < .5)
+                        + "</g>" for k in (1, 2))
+        lit = [(x, y, q) for x, y, on, q in cells if on]
+        b.append(group("p", shown, *(sq(x, y, size, G[0]) for x, y, *_ in cells)))
+        b.append(f'<g class="n n{i}">{noise}</g>')
+        b.append(f'<g class="p" style="animation-duration:.1s;animation-delay:{solved:.2f}s">'
+                 + "".join(sq(x, y, size, G[4 if q % 4 else 3]) for x, y, q in lit) + "</g>")
+        b.append(group("s", 5 + i * .06, *(sq(x, y, size, "#d9ffe2") for x, y, _ in lit)))
+    b.append('<g class="p" style="animation-delay:1s">')
     b.append(text(1238, 178, "More", 14, DIM, anchor="end"))
     b += [sq(1106 + i * 17, 166, 13, c) for i, c in enumerate(G)]
     b.append(text(1096, 178, "Less", 14, DIM, anchor="end"))
@@ -117,8 +158,8 @@ def header():
     b.append(f'<path d="M441 297c-6-8-9-12-9-17a9 9 0 0 1 18 0c0 5-3 9-9 17z" fill="none" stroke="{G[3]}" stroke-width="2"/>'
              f'<circle cx="441" cy="280" r="3" fill="{G[3]}"/>')
     b.append(text(462, 290, PLACE, 22, DIM))
-    b.append(text(430, 332, f"@{LOGIN}", 20, G[3]))
-    save("header", 1280, 420, f"{NAME}: {ROLE}. {PLACE}", "".join(b))
+    b.append(text(430, 332, f"@{LOGIN}", 20, G[3]) + "</g>")
+    save("header", 1280, 420, f"{NAME}: {ROLE}. {PLACE}", "".join(b), css)
 
 
 def about(user, langs, total):
@@ -128,33 +169,33 @@ def about(user, langs, total):
             (f"{total:,} contributions in the last year", "last 12 months")]
     b = [heading("About", "git log --graph"),
          f'<rect x="26" y="76" width="1228" height="276" rx="10" fill="none" stroke="{EDGE}" stroke-width="2"/>',
-         text(50, 116, "$ git log --graph --oneline --decorate", 18, DIM),
-         f'<path d="M64 164V326" stroke="{G[3]}" stroke-width="3"/>']
+         group("l", .2, text(50, 116, "$ git log --graph --oneline --decorate", 18, DIM)),
+         f'<rect x="62.5" y="164" width="3" height="162" fill="{G[3]}"{anim("d", .6)}/>']
     for i, (msg, when) in enumerate(rows):
         y = 172 + i * 52
-        b.append(sq(55, y - 15, 18, G[4 if i == 0 else 3]))
+        b.append(f"<g{anim('l', .5 + i * .45)}>" + sq(55, y - 15, 18, G[4 if i == 0 else 3]))
         head = f'<tspan fill="{G[4]}" font-weight="700">(HEAD -&gt; main) </tspan>' if i == 0 else ""
         b.append(f'<text x="94" y="{y}" font-size="20" fill="{FG}"><tspan fill="{G[3]}">{hashlib.sha1(msg.encode()).hexdigest()[:7]} </tspan>'
                  f"{head}{escape(msg)}</text>")
-        b.append(text(1230, y, when, 18, DIM, anchor="end"))
+        b.append(text(1230, y, when, 18, DIM, anchor="end") + "</g>")
     save("about", 1280, 376, "About: " + "; ".join(m for m, _ in rows), "".join(b))
 
 
-def stats(c):
+def stats(c, stars, repos):
     items = [("Commits", c["totalCommitContributions"]), ("PRs", c["totalPullRequestContributions"]),
-             ("Issues", c["totalIssueContributions"])]
+             ("Issues", c["totalIssueContributions"]), ("Stars", stars), ("Repos", repos)]
     peak = max(max(n for _, n in items), 1)
-    b = [heading("Stats", "last 12 months", 30)]
+    b = [heading("Stats", "activity: last 12 months", 30)]
     for i, (label, n) in enumerate(items):
-        x = 80 + i * 180
+        x = 50 + i * 117
         h = math.ceil(9 * math.log1p(n) / math.log1p(peak)) if n else 0
         for r in range(h):
-            b += [sq(x + k * 22, 294 - r * 22, 19, G[1 + min(3, r * 4 // 9)], pop(r)) for k in range(3)]
-        b.append(text(x + 32, 306 - h * 22, f"{n:,}", 20, bold=True, anchor="middle"))
+            b += [sq(x + k * 22, 294 - r * 22, 19, G[1 + min(3, r * 4 // 9)], anim("g", .4 + i * .25 + r * .09)) for k in range(3)]
+        b.append(group("l", .5 + i * .25 + h * .09, text(x + 32, 306 - h * 22, f"{n:,}", 20, bold=True, anchor="middle")))
         b.append(text(x + 32, 350, label, 18, DIM, anchor="middle"))
     b += [sq(26 + i * 10, 320, 7, G[0]) for i in range(58)]
     b.append(text(600, 380, "log scale", 14, DIM, anchor="end"))
-    save("stats", 630, 400, "Last 12 months: " + ", ".join(f"{n} {l}" for l, n in items), "".join(b))
+    save("stats", 630, 400, "GitHub stats: " + ", ".join(f"{n} {l}" for l, n in items), "".join(b))
 
 
 def languages(langs):
@@ -168,11 +209,12 @@ def languages(langs):
     colors = [G[4], G[3], G[2], G[1], DIM]
     cells = [colors[i] for i, p in enumerate(pct) for _ in range(p)]
     b = [heading("Languages", "by code size", 30)]
-    b += [sq(34 + i % 10 * 25, 84 + i // 10 * 25, 21, c, pop(i // 10)) for i, c in enumerate(cells)]
+    b += [sq(34 + i % 10 * 25, 84 + i // 10 * 25, 21, c, anim("g", .8 + i // 10 * .16 + i % 10 * .03)) for i, c in enumerate(cells)]
     for i, ((name, _), p) in enumerate(zip(top, pct)):
         y = 110 + i * 41
         name = {"Jupyter Notebook": "Jupyter"}.get(name, name)
-        b += [sq(316, y - 15, 18, colors[i]), text(346, y, name, 19), text(596, y, f"{p}%", 19, bold=True, anchor="end")]
+        b.append(group("l", 1 + i * .25, sq(316, y - 15, 18, colors[i]), text(346, y, name, 19),
+                       text(596, y, f"{p}%", 19, bold=True, anchor="end")))
     b.append(text(34, 366, "1 square = 1%", 15, DIM))
     save("languages", 630, 400, "Languages: " + ", ".join(f"{n} {p}%" for (n, _), p in zip(top, pct)), "".join(b))
 
@@ -205,7 +247,7 @@ def contributions(cal):
     current, longest = streaks(days)
     b = [heading("Contributions", "last 12 months")]
     x0, y0, p = 96, 112, 15.1
-    last_x, prev = -99, None
+    last_x, prev, outline = -99, None, []
     for i, w in enumerate(weeks):
         x = x0 + i * p
         month = w["contributionDays"][0]["date"][:7]
@@ -213,9 +255,14 @@ def contributions(cal):
             b.append(text(x, 100, dt.date.fromisoformat(month + "-01").strftime("%b"), 14, DIM))
             last_x = x
         prev = month
+        b.append(f"<g{anim('p', .2 + i * .045)}>")
         for d in w["contributionDays"]:
-            mark = f' stroke="{FG}" stroke-width="1.5"' if d["date"] in longest else ""
-            b.append(sq(x, y0 + d["weekday"] * p, 12.4, G[LEVELS.index(d["contributionLevel"])], mark + pop(i // 4)))
+            y = y0 + d["weekday"] * p
+            b.append(sq(x, y, 12.4, G[LEVELS.index(d["contributionLevel"])]))
+            if d["date"] in longest:
+                outline.append(sq(x, y, 12.4, "none", f' stroke="{FG}" stroke-width="1.5"' + anim("p", 3 + len(outline) * .25)))
+        b.append("</g>")
+    b += outline
     b += [text(86, y0 + r * p + 11, n, 14, DIM, anchor="end") for r, n in ((1, "Mon"), (3, "Wed"), (5, "Fri"))]
     b += [sq(96, 236, 13, G[3], f' stroke="{FG}" stroke-width="1.5"'), text(118, 248, "longest streak", 14, DIM)]
     b += [text(764, 248, "Less", 14, DIM, anchor="end"), text(860, 248, "More", 14, DIM)]
@@ -230,24 +277,25 @@ def contributions(cal):
             ("Current streak", unit(len(current)), span(current), FG),
             ("Longest streak", unit(len(longest)), span(longest), G[3]))):
         y = 92 + i * 80
-        b += [text(960, y, label, 16, DIM), text(960, y + 28, value, 28, color, True), text(960, y + 48, note, 14, DIM)]
+        b.append(group("p", 1 + i * .5, text(960, y, label, 16, DIM), text(960, y + 28, value, 28, color, True),
+                       text(960, y + 48, note, 14, DIM)))
     save("contributions", 1280, 330, f"{total} contributions in the last year. Current streak {unit(len(current))}, "
          f"longest {unit(len(longest))}", "".join(b))
 
 
 def projects(repos):
-    bar = "".join(sq(796 + i * 17, 42, 13, G[min(4, i * 5 // 26)]) for i in range(26))
+    bar = "".join(sq(796 + i * 17, 42, 13, G[min(4, i * 5 // 26)], anim("g", 1.2 + i * .05)) for i in range(26))
     save("projects", 1280, 100, "Projects", heading("Projects", "click a card to open it", y=58) + bar)
-    for r in repos:
-        name = r["name"]
+    for n, r in enumerate(repos):
+        name, t = r["name"], 1.4 + n * .3
         size = min(26, int(480 / (len(name) * .61)))
         b = [f'<path d="M34 32h18v28H38a4 4 0 0 0-4 4zM34 64V32" fill="none" stroke="{G[3]}" stroke-width="2.5"/>',
              text(70, 52, name, size, bold=True), text(70, 78, textwrap.shorten(f"{LOGIN}/{name}", 54, placeholder="..."), 15, DIM)]
-        b += [sq(566 + c * 13, 26 + q * 13, 11, G[min(4, 1 + q + c)]) for q in range(3) for c in range(3)]
+        b += [sq(566 + c * 13, 26 + q * 13, 11, G[min(4, 1 + q + c)], anim("g", t + (q + c) * .12)) for q in range(3) for c in range(3)]
         lines = textwrap.wrap(r["description"] or "No description yet.", 52)
         if len(lines) > 2:
             lines = [lines[0], textwrap.shorten(" ".join(lines[1:]), 52, placeholder="...")]
-        b += [text(30, 118 + i * 26, l, 18) for i, l in enumerate(lines)]
+        b += [group("l", t + .3 + i * .2, text(30, 118 + i * 26, l, 18)) for i, l in enumerate(lines)]
         lang = r["primaryLanguage"]
         if lang:
             b += [sq(30, 170, 14, lang["color"] or DIM), text(52, 183, lang["name"], 16, DIM)]
@@ -258,9 +306,9 @@ def projects(repos):
 def links():
     arrow = [(2, 0), (3, 0), (4, 0), (3, 1), (4, 1), (2, 2), (4, 2), (1, 3), (0, 4)]
     for slug, title in LINKS.items():
-        b = [sq(36 + i % 2 * 26, 34 + i // 2 * 26, 22, G[[2, 3, 3, 4][i]]) for i in range(4)]
-        b.append(text(108, 70, title, 32, bold=True))
-        b += [sq(330 + x * 10, 35 + y * 10, 8, G[3]) for x, y in arrow]
+        b = [sq(36 + i % 2 * 26, 34 + i // 2 * 26, 22, G[[2, 3, 3, 4][i]], anim("p", .3 + i * .12)) for i in range(4)]
+        b.append(group("p", .8, text(108, 70, title, 32, bold=True)))
+        b += [sq(330 + x * 10, 35 + y * 10, 8, G[3], anim("p", 1 + (x + 4 - y) * .08)) for x, y in arrow]
         save(f"link-{slug}", 410, 118, title, "".join(b))
 
 
@@ -302,7 +350,8 @@ def main():
         old.unlink()
     header()
     about(user, langs, c["contributionCalendar"]["totalContributions"])
-    stats(c)
+    owned = user["repositories"]
+    stats(c, sum(r["stargazerCount"] for r in owned["nodes"]), owned["totalCount"])
     languages(langs)
     contributions(c["contributionCalendar"])
     projects(repos)
