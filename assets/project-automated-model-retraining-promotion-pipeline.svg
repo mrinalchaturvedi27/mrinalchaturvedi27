@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 210" width="630" height="210" role="img" aria-label="Automated-Model-Retraining-Promotion-Pipeline: End-to-End MLOps Pipeline for Fraud Detection: Automated Retraining, Model Monitoring &amp; Kubernetes Deployment" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace"><style>
+.p{animation:p .5s ease-out both}
+.l{animation:l 12s ease-out infinite both}
+.g{animation:g 12s ease-out infinite both;transform-box:fill-box;transform-origin:center}
+.d{animation:d 12s ease-out infinite both;transform-box:fill-box;transform-origin:top}
+.w{stroke-dasharray:1;animation:w .9s ease-out both}
+.n,.s,.c{opacity:0}
+.c{animation:c 3s linear both}
+.s{animation:s 8s linear infinite both}
+.f1,.f2{animation:f .24s steps(1) infinite}.f2{animation-delay:-.12s}
+@keyframes w{from{stroke-dashoffset:1}}
+@keyframes c{0%,to{opacity:0}12%,88%{opacity:1}}
+@keyframes p{from{opacity:0}to{opacity:1}}
+@keyframes l{0%,96%,to{opacity:0}4%,92%{opacity:1}}
+@keyframes g{0%,96%,to{opacity:0;transform:scale(.2)}4%,92%{opacity:1;transform:scale(1)}}
+@keyframes d{0%{opacity:1;transform:scaleY(0)}13%,92%{opacity:1;transform:scaleY(1)}96%,to{opacity:0;transform:scaleY(1)}}
+@keyframes s{0%,5%,to{opacity:0}2%{opacity:1}}
+@keyframes f{0%{opacity:1}50%,to{opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style><rect x="1" y="1" width="628" height="208" rx="20" fill="#0a120c" stroke="#1b2f21" stroke-width="2"/><path d="M34 32h18v28H38a4 4 0 0 0-4 4zM34 64V32" fill="none" stroke="#26a641" stroke-width="2.5"/><text x="70" y="52" font-size="17" fill="#f0fff4" text-anchor="start" font-weight="700">Automated-Model-Retraining-Promotion-Pipeline</text><text x="70" y="78" font-size="15" fill="#8ba793" text-anchor="start">mrinalchaturvedi27/Automated-Model-Retraining-...</text><rect x="566" y="26" width="11" height="11" rx="2.0" fill="#0e4429" class="g" style="animation-delay:2.30s"/><rect x="579" y="26" width="11" height="11" rx="2.0" fill="#006d32" class="g" style="animation-delay:2.42s"/><rect x="592" y="26" width="11" height="11" rx="2.0" fill="#26a641" class="g" style="animation-delay:2.54s"/><rect x="566" y="39" width="11" height="11" rx="2.0" fill="#006d32" class="g" style="animation-delay:2.42s"/><rect x="579" y="39" width="11" height="11" rx="2.0" fill="#26a641" class="g" style="animation-delay:2.54s"/><rect x="592" y="39" width="11" height="11" rx="2.0" fill="#39d353" class="g" style="animation-delay:2.66s"/><rect x="566" y="52" width="11" height="11" rx="2.0" fill="#26a641" class="g" style="animation-delay:2.54s"/><rect x="579" y="52" width="11" height="11" rx="2.0" fill="#39d353" class="g" style="animation-delay:2.66s"/><rect x="592" y="52" width="11" height="11" rx="2.0" fill="#39d353" class="g" style="animation-delay:2.78s"/><g class="l" style="animation-delay:2.60s"><text x="30" y="118" font-size="18" fill="#f0fff4" text-anchor="start">End-to-End MLOps Pipeline for Fraud Detection:</text></g><g class="l" style="animation-delay:2.80s"><text x="30" y="144" font-size="18" fill="#f0fff4" text-anchor="start">Automated Retraining, Model Monitoring &amp;...</text></g><rect x="30" y="170" width="14" height="14" rx="2.5" fill="#3572A5"/><text x="52" y="183" font-size="16" fill="#8ba793" text-anchor="start">Python</text><text x="600" y="183" font-size="16" fill="#8ba793" text-anchor="end">★ 0</text></svg>

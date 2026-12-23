@@ -22,6 +22,9 @@
   <a href="https://github.com/mrinalchaturvedi27/Sign-Language-Translation-Benchmark"><img src="./assets/project-sign-language-translation-benchmark.svg" alt="Sign-Language-Translation-Benchmark" width="49%"></a>
   <a href="https://github.com/mrinalchaturvedi27/fluxions"><img src="./assets/project-fluxions.svg" alt="fluxions" width="49%"></a>
   <a href="https://github.com/mrinalchaturvedi27/webgpu-blas"><img src="./assets/project-webgpu-blas.svg" alt="webgpu-blas" width="49%"></a>
+  <a href="https://github.com/mrinalchaturvedi27/Automated-Model-Retraining-Promotion-Pipeline"><img src="./assets/project-automated-model-retraining-promotion-pipeline.svg" alt="Automated-Model-Retraining-Promotion-Pipeline" width="49%"></a>
+  <a href="https://github.com/mrinalchaturvedi27/gkcc"><img src="./assets/project-gkcc.svg" alt="gkcc" width="49%"></a>
+  <a href="https://github.com/mrinalchaturvedi27/multi-threaded-job-processing"><img src="./assets/project-multi-threaded-job-processing.svg" alt="multi-threaded-job-processing" width="49%"></a>
 </p>
 <p align="center">
   <a href="https://github.com/mrinalchaturvedi27"><img src="./assets/link-github.svg" alt="GitHub" width="32%"></a>
